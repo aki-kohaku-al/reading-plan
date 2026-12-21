@@ -1,55 +1,41 @@
-# 読書予定管理 ｜ 開発開始から自宅運用まで
+# 本のしおり ｜ ローカルでの試用から自宅運用まで
 
-実装済みの作業ツリーでは再展開や再実装は不要。試験結果を確認し、手順3から進める。手順1〜4はWindowsのWSL、5以降は自宅のUbuntuサーバーで実行する。コード枠は一つずつ実行し、エラーが出たら次へ進まない。
+ソースコードは [GitHub](https://github.com/aki-kohaku-al/reading-plan) で公開しています。アプリは本人専用です。自宅サーバーでは Tailscale を使い、接続できる端末と利用者を制限します。
 
-| 担当 | 作業 |
+| 目的 | 読む手順 |
 |---|---|
-| 自分 | ZIP展開、依頼、画面確認、Git操作、サーバーとTailscaleの設定、バックアップの保管 |
-| Codex | 実装、テスト、修正、README・設計書・運用書・試験記録の作成と更新 |
+| WSLで試す | 1〜3。取得済みなら2から |
+| 自分の変更をGitHubに送る | 4。利用するだけなら不要 |
+| スマホを見ながら自宅サーバーに導入する | 5〜7。WSLでの作業やGitHubへの登録は不要 |
+| バックアップや更新を行う | 8 と [運用・復旧手順](docs/OPERATIONS.md) |
 
-初期値はリポジトリ reading-plan、ブランチ m@ster、ホスト側 18080、Tailscale HTTPS 8443。以前の開発で使ったブランチ名に合わせた。変更する場合は関連する手順も揃える。自宅側はDocker Engine 28以降の更新済み環境、Compose v2、ホストに導入済みのTailscaleを想定。
+コード枠は一つずつ実行し、エラーが出たら次へ進まない。ブランチは `m@ster`、ホスト側は 18080、Tailscale HTTPS は 8443 を使う。
 
-## 1　WSLで展開する
+## 1　WSLで取得する
 
-Windowsのダウンロードフォルダーに reading-plan-kit.zip を保存。WSLのBashで実行する。Downloadsを移動している場合は ZIP 変数を実際のパスにする。Windows側にVS CodeとWSL拡張、WSL側にGit、unzip、Docker Compose、GitHub CLI（gh）が必要。Docker Desktopを使う場合は対象ディストリビューションのWSL連携を有効にする。
+Git、Docker Engine 28以降、Compose v2相当、Bash、curl、Python 3 を用意する。Docker Desktopを使う場合は対象ディストリビューションのWSL連携を有効にする。既存の reading-plan ディレクトリがあれば上書きせず、取得先を確認する。
 
 ```bash
-git --version
-docker version
-docker compose version
-gh --version
-command -v unzip
-WIN_HOME="$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")"
-ZIP="$WIN_HOME/Downloads/reading-plan-kit.zip"
-unzip -l "$ZIP"
 mkdir -p ~/projects
 cd ~/projects
-test ! -e reading-plan && unzip "$ZIP"
+git clone --branch 'm@ster' https://github.com/aki-kohaku-al/reading-plan.git
 ```
 
-既存の reading-plan がある場合は上書きしない。別の空の親フォルダーに展開して以降のパスを読み替える。ZIP内に既に reading-plan/ があるので二重に作らない。
+## 2　分離した環境で試験する
 
 ```bash
 cd ~/projects/reading-plan
-ls -a
-git init -b 'm@ster'
-git rev-parse --show-toplevel
-git status --short
-code .
+git branch --show-current
+docker version
+docker compose version
+bash scripts/test-compose.sh
 ```
 
-ルート直下に .git、AGENTS.md、START-HERE.md、docs/ と除外設定が並ぶ。docs/ に個別ファイルが表示されなくても、未追跡のディレクトリ単位で表示されていれば正常。ここではGitHubに送らない。
-
-## 2　VS CodeでAIに実装を依頼する
-
-1. 左下の接続先がWSLで、開いたフォルダーが reading-plan であることを確認する。Codex拡張をそのウィンドウで有効にし、サインインする。拡張からローカル作業を依頼できればCLIの別操作は不要。
-2. docs/SPEC.md の冒頭と購入時期の判定を確認する。変更したい場合は先に仕様書を直す。
-3. docs/CODEX-PROMPTS.md の **A** の枠内をCodexへ送る。必要な依存取得やプロジェクト内の検証に対する許可は内容を見て判断する。途中で止まった場合は **C** を使う。
-4. 完了後、別スレッドで **B** を送る。docs/TEST-RESULTS.md の未実施事項を確認する。DB移行・復元や公開範囲に重大な問題が残る場合は本番作業を見送る。
+この試験は固有のプロジェクト名、空きポート、使い捨てDBで起動・再起動とバックアップ・復元を確認する。利用者用の .env は不要。[試験記録](docs/TEST-RESULTS.md) も参照する。
 
 ## 3　WSLで自分が動作確認する
 
-以下は実装完了後のみ。初回の .env 作成は一度。開発と本番で異なるパスワードを生成する。
+既存の .env があれば init-env.sh は省く。開発と本番で異なるパスワードを生成する。
 
 ```bash
 cd ~/projects/reading-plan
@@ -73,55 +59,46 @@ docker compose restart
 docker compose ps
 ```
 
-再起動後はhealthyになるのを待って再読込する。不具合は依頼文Dで直し、再ビルドする。開発データはGitHubへ送られず、本番は空の本棚から始まる。
+再起動後はhealthyになるのを待って再読込する。開発データはGitHubへ送られず、本番は空の本棚から始まる。
 
-## 4　WSLからGitHub Privateへ初回登録する
+## 4　WSLから変更を送る場合と作業の終了
 
-WSLで `gh --version` が見つからない場合は、[GitHub CLI の導入手順](https://github.com/cli/cli/blob/trunk/docs/install_linux.md) に従い、WSL側で使えるようにする。Windows側だけにインストールしている場合も、以下のコマンドを実行するシェルで確認する。
+**リポジトリの管理者向け。** すでに push 済みならコミットと送信を省く。自分のフォークで運用する場合は手順5の取得先も自分のリポジトリに合わせる。
 
 ```bash
-gh auth status
 git branch --show-current
-git remote -v
 git status --short --untracked-files=all
-git add --dry-run .
+git diff
 ```
 
-未ログインなら gh auth login で GitHub.com、HTTPS、ブラウザー認証を選ぶ。アカウントとGitの作成者設定を確認。初回はリモートなしを想定。秘密鍵、.env、ダンプ、個人の読書記録が含まれず、.env.example は空の見本であることを確認する。
+ブランチが `m@ster` であることを確認する。意図したファイルだけをステージし、次のコマンドで送信前に確認する。
 
 ```bash
-git add .
 git diff --cached --stat
 git diff --cached
 ```
 
-問題があればコミットせずに除外設定を直し、対象を git rm --cached -- ファイル名 でステージから外して再確認する。差分表示は q で終了。リポジトリ作成時に所有者を間違えないよう、先に gh auth status のアカウントを確認する。確認後に実行する。
+公開履歴には作成者名とメールアドレスも残る。必要に応じてGitHubの非公開用アドレスを使う。秘密鍵、.env、ダンプ、個人の読書記録が含まれていないことを確認する。下記のコミットメッセージは変更内容に合わせる。
 
 ```bash
-git commit -m "Implement personal reading planner"
-gh repo create reading-plan --private --source=. --remote=origin
-gh repo view --json nameWithOwner,visibility
-```
-
-**PRIVATE と自分の所有者名を確認してから** 送信する。同名リポジトリが既にある場合は作成を繰り返さず、接続先と履歴を確認する。
-
-```bash
-git push -u origin 'm@ster'
+git commit -m "Document public installation and licensing"
+git push origin 'm@ster'
 git rev-parse HEAD
 git ls-remote --exit-code origin 'refs/heads/m@ster'
 ```
 
-2つのコミットIDが一致したら控える。スマホで本人のGitHubアカウントにサインインし、Privateの reading-plan で START-HERE.md と docs/OPERATIONS.md が読めることを確認する。手順5に進む前に、WSLで手順3の開発環境を起動している場合は次で停止する。
+2つのコミットIDが一致したら控える。スマホから [手順書](https://github.com/aki-kohaku-al/reading-plan/blob/m%40ster/START-HERE.md) と [復旧手順](docs/OPERATIONS.md) が読めることを確認する。
+
+**WSLでの作業を終えるとき** は、手順3で起動した開発環境を停止する。
 
 ```bash
+cd ~/projects/reading-plan
 docker compose stop
 ```
 
-以降の更新ではリポジトリの再作成は不要。
-
 ## 5　自宅サーバーの準備と取得
 
-自宅サーバーの一般ユーザーでログインする。以下は同じBashセッションで行う。Dockerを操作できる信頼済みユーザーを使う。
+Ubuntuサーバーに Git、curl、Python 3、Docker Engine 28以降、Compose v2相当、Tailscale を用意し、一般ユーザーでログインする。以下は同じBashセッションで行う。Dockerを操作できる信頼済みユーザーを使う。
 
 ```bash
 hostname
@@ -137,26 +114,17 @@ docker ps --format '{{.Names}} {{.Ports}}'
 
 既存のServe、Funnel、他サービスと競合する場合は停止・上書きせず空きポートに変更する。古いDockerにはlocalhost公開ポートへ同一LANから届く場合がある。28未満は先に更新する。標準bridgeを想定し、直接ルーティングや既存の外向きプロキシ設定も確認する。
 
-**GitHubの読み取り専用Deploy key** をこのリポジトリ専用に作成する。既存鍵を上書きしない。パスフレーズを付ける場合は取得時に入力する。
+公開リポジトリを HTTPS で取得する。サーバーにGitHubの認証情報は不要。既存の ~/apps/reading-plan がある場合は上書きせず、更新なら手順8に進む。
 
 ```bash
-install -d -m 700 ~/.ssh
-test ! -e ~/.ssh/reading_plan && ssh-keygen -t ed25519 -f ~/.ssh/reading_plan -C reading-plan-home
-cat ~/.ssh/reading_plan.pub
-```
-
-GitHubの対象リポジトリ → Settings → Deploy keys → Add deploy key に **.pub の内容だけ** を貼る。Allow write access はオフ。初回SSH接続では[公式のホスト鍵指紋](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)と照合してから承認する。
-
-```bash
-read -rp 'GitHubの所有者名を入力: ' OWNER
 mkdir -p ~/apps
 cd ~/apps
-git clone -c core.sshCommand="ssh -i $HOME/.ssh/reading_plan -o IdentitiesOnly=yes" -b 'm@ster' "git@github.com:${OWNER}/reading-plan.git"
+git clone --branch 'm@ster' https://github.com/aki-kohaku-al/reading-plan.git
 cd ~/apps/reading-plan
 git rev-parse HEAD
 ```
 
-手順4のコミットIDと一致することを確認する。サーバーに開発PCの秘密鍵や .env をコピーしない。
+手順4で控えたコミットID、またはGitHubの `m@ster` の最新コミットIDと照合する。サーバーには新しい .env を作成する。
 
 ## 6　Tailscale経由に限定して起動する
 
@@ -244,8 +212,8 @@ curl -fsS http://127.0.0.1:18080/api/health
 | ローカル疎通も失敗 | compose ps、ログ、ポート重複、DBの初期化状態 |
 | ローカル正常、スマホだけ不可 | 両端末のTailscale、DNS、Serve status、8443のアクセス設定 |
 | 閲覧可、保存は403 | アドレス欄のスキーム・ホスト・ポートとAPP_ORIGINの一致。修正後は compose up -d で反映 |
-| GitHub取得失敗 | 所有者名、対象リポジトリのDeploy key、git config --get core.sshCommand |
+| GitHub取得失敗 | 取得先の HTTPS URL、リポジトリの公開状態、ブランチ名、DNSと通信状況 |
 
 ## 公式リファレンス
 
-[WSLとVS Code](https://code.visualstudio.com/docs/remote/wsl) ／ [GitHub CLI](https://cli.github.com/manual/gh_repo_create) ／ [Deploy keys](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys) ／ [Dockerのポート公開](https://docs.docker.com/engine/network/port-publishing/) ／ [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) ／ [アクセス制御](https://tailscale.com/docs/features/access-control) ／ [HTTPS証明書](https://tailscale.com/docs/how-to/set-up-https-certificates)
+[WSLとVS Code](https://code.visualstudio.com/docs/remote/wsl) ／ [GitHub CLI](https://cli.github.com/manual/gh_repo_create) ／ [Gitでのclone](https://git-scm.com/docs/git-clone) ／ [Dockerのポート公開](https://docs.docker.com/engine/network/port-publishing/) ／ [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) ／ [アクセス制御](https://tailscale.com/docs/features/access-control) ／ [HTTPS証明書](https://tailscale.com/docs/how-to/set-up-https-certificates)

@@ -125,3 +125,17 @@ git ls-files -co --exclude-standard -z | tar --null -T - -cf - | tar -xf - -C "$
 ```
 
 全項目合格。検索条件適用後・区分選択前の件数、別の親からの編集拒否、お気に入りの古い版での削除拒否、子の変更後の古い親の更新拒否を追加確認しました。360px・1280px の操作、再起動と復元後の本37冊・お気に入り4件の一致も確認しました。一時コピーでの初期設定作成、権限600、上書き拒否、固有名での Compose 設定検査も成功しました。GitHub への送信、実際の clone、本番操作は実施していません。
+
+## 2026-12-22　公開用ドキュメントの確認
+
+GitHub の公開設定は Public、既定ブランチは `m@ster`。次の読み取り専用コマンドで HTTPS からブランチを参照し、公開済みのコミットIDと変更前のローカル HEAD が一致しました。
+
+```bash
+GIT_TERMINAL_PROMPT=0 git -c credential.helper= ls-remote --exit-code https://github.com/aki-kohaku-al/reading-plan.git 'refs/heads/m@ster'
+git rev-parse HEAD
+git diff --check
+```
+
+ローカルの全参照から到達できる1コミット・35ファイルを対象に、ファイル名と代表的な秘密鍵、アクセストークン、DBパスワードのパターンを確認しました。該当する秘密情報は見つかりませんでした。作成者とコミット者のメールは GitHub の noreply 形式でした。パターン照合で全種類の秘密情報を検出できる保証はありません。
+
+README、START-HERE、OPERATIONS の相対リンク先と、Bash コード枠28個の構文を確認しました。変更は文書とライセンスのみです。サーバーでの clone、Compose 起動、端末からの接続確認は [手順5〜7](../START-HERE.md) で本人が実施します。
