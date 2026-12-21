@@ -1,0 +1,35 @@
+x-db-env: &db-env
+  POSTGRES_DB: ${POSTGRES_DB:?}
+  POSTGRES_USER: ${POSTGRES_USER:?}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+services:
+  db:
+    image: postgres:17
+    command: ["postgres", "-c", "log_parameter_max_length_on_error=0", "-c", "log_error_verbosity=terse"]
+    environment: *db-env
+    restart: unless-stopped
+    volumes:
+      - books:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  app:
+    build: .
+    environment:
+      <<: *db-env
+      APP_ORIGIN: ${APP_ORIGIN:?}
+    ports:
+      - "127.0.0.1:18080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/planner", "health"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+volumes:
+  books:

@@ -1,0 +1,27 @@
+# ビルドに使うソースだけを送る
+**
+!frontend/
+frontend/**
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/tsconfig.json
+!frontend/index.html
+!frontend/main.tsx
+!frontend/style.css
+!backend/
+backend/**
+!backend/go.mod
+!backend/go.sum
+!backend/*.go
+!backend/migrations/
+backend/migrations/**
+!backend/migrations/*.sql
+backend/*_test.go
+**/.env*
+**/*.key
+**/*.pem
+**/*.dump
+**/node_modules
+**/dist
+.git
+bin/
